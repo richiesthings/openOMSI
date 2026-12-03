@@ -8,6 +8,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **MileZero in the launcher, with a volume slider**: the launcher's Sound settings now have the
+  *MileZero integration* switch at the top of the Radio stations column, so the MileZero card can
+  be turned on before you drive, and a *MileZero volume* slider under it (80 % at first). The same
+  slider is in the game's Sound options, and the MileZero card has its own: hover over the card
+  and drag it, or click anywhere along it; the volume is kept for the next game. Before, the
+  stream always played at full loudness. The Radio page of the documentation now covers MileZero.
 - **Opt-in rain reflections for pathless roads and painted asphalt**: `[wet]` in a `.sli` or a texture sidecar gives a sealed surface the same wet sheen and puddles as a pathed road; a paint layer's brush mask weights the film where it opted in, while existing `[moisture]` paint keeps its former film and soil, grass and gravel stay matte
   ([#4323](https://github.com/openOMSI-org/openOMSI/issues/4323)).
 - **Realistic damage**: a vehicle that runs into something now crumples round the blow
