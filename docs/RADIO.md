@@ -14,7 +14,8 @@ game: **Options → Sound**). The card then shows the song, the artist, the pres
 Hover over it to open it:
 
 - **Play / pause**: the stream starts paused, until you press play.
-- **Request**: type a song and press Enter to send it to the studio (Esc cancels).
+- **Request**: type a song and press Enter to send it to the studio (Esc cancels). It goes with
+  your driver's name, for example `Richie (openOMSI)`, so the presenter knows who asked.
 - **Volume**: drag the slider, or click anywhere along it. It is kept for the next game.
 
 The same volume is the **MileZero volume** slider under the switch in the launcher and in the
