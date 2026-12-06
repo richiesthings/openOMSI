@@ -73,6 +73,8 @@ jobs:
       TARGET: ${{ matrix.arch == 'arm64' && 'aarch64-pc-windows-msvc' || 'x86_64-pc-windows-msvc' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ env.TARGET }}
@@ -168,14 +170,6 @@ jobs:
           ) -join "`n"
           Set-Content -Path dist/windows/FidelityFX-BINARIES-NOTICE.txt -Value $note -Encoding UTF8
           Get-ChildItem dist/windows/amd_fidelityfx_*.dll | Select-Object Name,Length
-      - name: ANGLE DirectX 11 startup regression (WARP)
-        if: matrix.arch == 'x64' && github.event_name == 'pull_request'
-        timeout-minutes: 20
-        shell: pwsh
-        env:
-          ANGLE_TEST_LIBRARY_DIRECTORY: ${{ github.workspace }}/dist/windows
-        run: |
-          cargo test --locked --release --target x86_64-pc-windows-msvc -p omsi-render --test angle_startup -- --ignored --nocapture
       # The Visual C++ runtime beside the program (Microsoft allows it to be shipped
       # app-locally): without it a PC lacking the Redistributable refused to start the game
       # ("VCRUNTIME140_1.dll was not found"). It cannot be linked in instead - the OpenXR
@@ -196,6 +190,7 @@ jobs:
           $name = "openOMSI-$env:OPENOMSI_VERSION-windows-${{ matrix.arch }}"
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item README.md, LICENSE dist/windows/
+          python scripts/stage-notices.py dist/windows
           Compress-Archive -Path dist/windows/* -DestinationPath "out/$name.zip"
           # the dedicated server for Windows (Server 2016 and later): the same program
           # started with --server, start.cmd, and run-server.cmd that asks for the folder,
@@ -205,6 +200,7 @@ jobs:
           # (Steam's library: the x64 program does not start without it beside it)
           if (Test-Path dist/windows/steam_api64.dll) { Copy-Item dist/windows/steam_api64.dll dist/server/ }
           Copy-Item docs/SERVER.md dist/server/README.md
+          python scripts/stage-notices.py dist/server
           New-Item -ItemType File -Force dist/server/.openomsi-content | Out-Null
           Compress-Archive -Path dist/server/* -DestinationPath "out/openOMSI-$env:OPENOMSI_VERSION-server-windows-${{ matrix.arch }}.zip"
       - name: Installer
@@ -293,6 +289,49 @@ jobs:
           path: |
             out/*.zip
             out/*.exe
+      # The WARP test takes about 15 minutes: only when the pull request changes the renderer,
+      # a crate it is built from, the dependencies or this workflow (which fetches ANGLE).
+      - name: Renderer changed
+        id: renderer
+        if: matrix.arch == 'x64' && github.event_name == 'pull_request'
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          dirs=$(python - <<'EOF'
+          import json, os, subprocess
+          m = json.loads(subprocess.check_output(["cargo", "metadata", "--format-version", "1", "--locked"]))
+          pkgs = {p["id"]: p for p in m["packages"]}
+          nodes = {n["id"]: n["deps"] for n in m["resolve"]["nodes"]}
+          todo = [i for i, p in pkgs.items() if p["name"] == "omsi-render"]
+          seen = set()
+          while todo:
+              i = todo.pop()
+              if i in seen or pkgs[i]["source"] is not None:
+                  continue
+              seen.add(i)
+              todo += [d["pkg"] for d in nodes[i]]
+          for i in sorted(seen):
+              print(os.path.relpath(os.path.dirname(pkgs[i]["manifest_path"]), m["workspace_root"]).replace("\\", "/"))
+          EOF
+          )
+          [ -n "$dirs" ] || { echo "No crate found for omsi-render."; exit 1; }
+          # Only skip on a verified PR merge checkout; otherwise run the regression test.
+          # (base.sha can be days older than the main the merge is built on: check the merge's second parent)
+          if [ "$(git rev-parse -q --verify HEAD^2)" = "$PR_HEAD" ] && git diff --quiet HEAD^1 HEAD -- $dirs Cargo.toml Cargo.lock .github/workflows/release.yml; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "The renderer and its crates are not changed: the WARP test is skipped."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: ANGLE DirectX 11 startup regression (WARP)
+        if: matrix.arch == 'x64' && github.event_name == 'pull_request' && steps.renderer.outputs.changed == 'true'
+        timeout-minutes: 20
+        shell: pwsh
+        env:
+          ANGLE_TEST_LIBRARY_DIRECTORY: ${{ github.workspace }}/dist/windows
+        run: |
+          cargo test --locked --release --target x86_64-pc-windows-msvc -p omsi-render --test angle_startup -- --ignored --nocapture
 
   windows-tests:
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'windows' }}
@@ -348,6 +387,7 @@ jobs:
         run: |
           mkdir -p out
           cp README.md LICENSE dist/macos/
+          python3 scripts/stage-notices.py dist/macos/
           (cd dist/macos && ditto -c -k --sequesterRsrc . "../../out/openOMSI-$OPENOMSI_VERSION-macos-${{ matrix.arch }}.zip")
           sh scripts/macos/make-dmg.sh dist/macos/openOMSI.app "out/openOMSI-$OPENOMSI_VERSION-macos-${{ matrix.arch }}.dmg"
       - uses: actions/upload-artifact@v7
@@ -424,6 +464,8 @@ jobs:
           mkdir -p out
           cp README.md LICENSE dist/linux/
           cp LICENSE dist/server/
+          python3 scripts/stage-notices.py dist/linux/
+          python3 scripts/stage-notices.py dist/server/
           (cd dist/linux && zip -qr "../../out/openOMSI-$OPENOMSI_VERSION-linux-${{ matrix.arch }}.zip" .)
           (cd dist/server && zip -qr "../../out/openOMSI-$OPENOMSI_VERSION-server-linux-${{ matrix.arch }}.zip" .)
       - uses: actions/upload-artifact@v7

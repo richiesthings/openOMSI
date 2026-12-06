@@ -667,7 +667,7 @@ impl App {
             Some(ListKind::Options(_)) => ListKind::Options(i),
             Some(ListKind::Vehicle(_)) => ListKind::Vehicle(i),
             Some(ListKind::World(_)) => ListKind::World(i),
-            Some(ListKind::Keyboard(_)) => ListKind::Keyboard(i.min(1)),
+            Some(ListKind::Keyboard(_)) => ListKind::Keyboard(i.min(2)),
             Some(ListKind::ControllerDevices(_)) => ListKind::ControllerDevices(
                 i.min(crate::game_controller_menu::COMMON_TABS.len() - 1),
             ),
@@ -1184,6 +1184,7 @@ impl App {
                         kind,
                         crate::game_lists::ListKind::Tours(..)
                             | crate::game_lists::ListKind::Numbers
+                            | crate::game_lists::ListKind::Plates
                             | crate::game_lists::ListKind::Destinations
                             | crate::game_lists::ListKind::RouteNumbers
                             | crate::game_lists::ListKind::Hofs

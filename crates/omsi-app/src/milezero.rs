@@ -65,6 +65,10 @@ pub(crate) struct Milezero {
     up_after: f32,
     /// The request being typed, while the box is open.
     pub typing: Option<String>,
+    /// The card's volume slider is held by the mouse.
+    pub dragging: bool,
+    /// The gain the stream plays at (the setting `milezero_volume`).
+    volume: f32,
     last: Instant,
 }
 
@@ -79,6 +83,8 @@ impl Default for Milezero {
             level: 0,
             up_after: UP_AFTER,
             typing: None,
+            dragging: false,
+            volume: 0.8,
             last: Instant::now(),
         }
     }
@@ -217,8 +223,10 @@ impl Milezero {
             .map(|(s, _)| s.clone())
     }
 
-    /// Sends the typed request (a song, an artist ... as the station reads it).
-    pub fn submit(&mut self) {
+    /// Sends the typed request (a song, an artist ... as the station reads it), signed with
+    /// the driver's name when there is one (`Richie (openOMSI)`), else just `openOMSI`.
+    pub fn submit(&mut self, driver: Option<&str>) {
+        let username = requester(driver);
         let Some(text) = self
             .typing
             .take()
@@ -230,7 +238,7 @@ impl Milezero {
         let shared = self.shared.clone();
         shared.lock().unwrap().request = Some(("Sending the request ...".into(), Instant::now()));
         let _ = std::thread::Builder::new().name("milezero-request".into()).spawn(move || {
-            let body = serde_json::json!({ "username": "openOMSI", "message": text.chars().take(2000).collect::<String>(), "type": "song" });
+            let body = serde_json::json!({ "username": username, "message": text.chars().take(2000).collect::<String>(), "type": "song" });
             let res = agent().post(&format!("{HUB}/api/submit-request")).set("Content-Type", "application/json").set("Accept", "application/json").send_string(&body.to_string());
             let msg = match res {
                 Ok(_) => "Request sent".to_string(),
@@ -242,8 +250,10 @@ impl Milezero {
     }
 
     /// Every frame: starts and stops the poller and the stream with the setting and the
-    /// play button, and moves between the streams as the connection allows.
-    pub fn update(&mut self, audio: &AudioEngine, enabled: bool) {
+    /// play button, plays it at `volume` (0..1), and moves between the streams as the
+    /// connection allows.
+    pub fn update(&mut self, audio: &AudioEngine, enabled: bool, volume: f32) {
+        self.volume = volume.clamp(0.0, 1.0);
         let dt = self.last.elapsed().as_secs_f32().min(0.5);
         self.last = Instant::now();
         if enabled && !self.polling {
@@ -252,6 +262,7 @@ impl Milezero {
             self.stop_poller();
             self.want_play = false;
             self.typing = None;
+            self.dragging = false;
         }
         if !enabled || !self.want_play {
             if let Some(p) = self.playing.take() {
@@ -269,7 +280,7 @@ impl Milezero {
         audio.set_params(
             p.voice,
             VoiceParams {
-                gain: 1.0,
+                gain: self.volume,
                 ..Default::default()
             },
         );
@@ -326,7 +337,7 @@ impl Milezero {
         let voice = audio.play_stream(
             buf.clone(),
             VoiceParams {
-                gain: 1.0,
+                gain: self.volume,
                 ..Default::default()
             },
         );
@@ -347,8 +358,29 @@ impl Drop for Milezero {
     }
 }
 
+/// The name a request goes to the studio under: the driver's own (at most 40 characters)
+/// with `(openOMSI)` after it, or `openOMSI` alone without a driver.
+fn requester(driver: Option<&str>) -> String {
+    match driver.map(str::trim).filter(|n| !n.is_empty()) {
+        Some(n) => format!("{} (openOMSI)", n.chars().take(40).collect::<String>()),
+        None => "openOMSI".to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    /// A request goes as the driver, with openOMSI after the name, or as openOMSI alone.
+    #[test]
+    fn a_request_is_signed_with_the_driver() {
+        assert_eq!(super::requester(Some("Richie")), "Richie (openOMSI)");
+        assert_eq!(super::requester(Some("  ")), "openOMSI");
+        assert_eq!(super::requester(None), "openOMSI");
+        assert_eq!(
+            super::requester(Some(&"x".repeat(60))).chars().count(),
+            40 + " (openOMSI)".len()
+        );
+    }
+
     use super::*;
 
     /// A quick off and on leaves the first poller stopped (its own token) and the second running.
