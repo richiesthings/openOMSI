@@ -1,6 +1,6 @@
 // The pages themselves, as plain template strings.
 
-import { DISCORD, PLATFORMS, REPO, SERVERS, VERIFIED_SERVERS, VERIFY_CHANNEL } from "./config.mjs";
+import { DISCORD, PLATFORMS, REPO, SERVERS, VERIFIED_SERVERS, RADIO_PARTNER, VERIFY_CHANNEL } from "./config.mjs";
 import { esc } from "./md.mjs";
 import { pageShell, u } from "./layout.mjs";
 import { downloadLine, downloadTable, homeDownload, issueList, latestBeta, latestStable, releaseList } from "./releases.mjs";
@@ -238,6 +238,24 @@ export function serversPage(ctx) {
     ${VERIFIED_SERVERS.map(card).join("\n    ")}
   </div>
   <p class="srv-note muted" id="srv-empty" hidden>No servers match the search.</p>
+  <section class="band srv-radio" aria-labelledby="radio-partner">
+    <div class="band-head">
+      <h2 id="radio-partner">Radio partner</h2>
+      <p>Music on the road, built into the game. Prefer your own stations? The <a href="${u("docs/radio/")}">radio guide</a> shows how.</p>
+    </div>
+    <div class="srv-list">
+      <article class="srv">
+        <div class="srv-ico"><span>M</span></div>
+        <div class="srv-main">
+          <h2 class="srv-name"><span>${esc(RADIO_PARTNER.name)}</span><span class="srv-tag">Radio partner</span></h2>
+          <p class="srv-motd">${esc(RADIO_PARTNER.about)}</p>
+        </div>
+        <div class="srv-side">
+          <a class="btn srv-join" href="${esc(RADIO_PARTNER.url)}" rel="noopener">Listen to MileZero</a>
+        </div>
+      </article>
+    </div>
+  </section>
   <section class="band srv-add" aria-labelledby="add-server">
     <div class="band-head">
       <h2 id="add-server">Add your server</h2>
