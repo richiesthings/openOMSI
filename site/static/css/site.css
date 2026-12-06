@@ -1093,3 +1093,7 @@ html { scrollbar-color: var(--line-strong) var(--bg); }
 :root.theming::view-transition-old(root), :root.theming::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 /* the page jumps to its new colours under the circle; the open menu keeps its own motion */
 :root.theming :not(.appearance-pop, .appearance-pop *), :root.theming :not(.appearance-pop *)::before, :root.theming :not(.appearance-pop *)::after { transition: none !important; }
+
+/* the servers page: the openOMSI Discord above the list, and the radio partner's two buttons */
+.srv-feature { margin-bottom: 24px; }
+.srv-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 0; }

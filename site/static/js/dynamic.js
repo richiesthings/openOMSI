@@ -380,6 +380,8 @@
     const total = $("#st-online"), totalBox = $("#st-online-box");
     if (!box || !input) return;
     const cards = $$(".srv", box);
+    // the openOMSI Discord and the radio partner: their own counts, but not in the total or the order
+    const extras = $$(".srv[data-invite]").filter((el) => !box.contains(el));
 
     // a changed number rolls over: the old one leaves upwards, the new one comes up from below
     const roll = (el, text, delay = 0) => {
@@ -517,8 +519,9 @@
     const load = async () => {
       if (busy) return;
       busy = true; last = Date.now();
-      const got = await Promise.allSettled(cards.map(ask));
-      got.forEach((g, i) => { if (g.status === "fulfilled") show(cards[i], g.value, i); });
+      const all = [...cards, ...extras];
+      const got = await Promise.allSettled(all.map(ask));
+      got.forEach((g, i) => { if (g.status === "fulfilled") show(all[i], g.value, i); });
       const known = cards.filter((el) => el.__online != null);
       if (known.length) {
         roll(total, known.reduce((t, el) => t + el.__online, 0).toLocaleString("en"));
